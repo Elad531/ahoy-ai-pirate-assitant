@@ -1,47 +1,84 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
 import './App.css';
 
 function App() {
   const [question, setQuestion] = useState('');
-  const [answer, setAnswer] = useState('');
+  const [chatHistory, setChatHistory] = useState([]);
   const [loading, setLoading] = useState(false);
+  const scrollRef = useRef(null);
+
+  useEffect(() => {
+    if (scrollRef.current) {
+      scrollRef.current.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });
+    }
+  }, [chatHistory]);
 
   const askPirate = async () => {
-    if (!question) return;
+    if (!question.trim()) return;
     setLoading(true);
+    const currentQ = question;
+    setQuestion('');
+
     try {
-      // We point this to your Node.js server (Port 5000)
-      const res = await axios.post('http://localhost:5000/ask', { question });
-      setAnswer(res.data.answer);
+      const res = await axios.post('http://localhost:5000/ask', { question: currentQ });
+      setChatHistory(prev => [...prev, { q: currentQ, a: res.data.answer }]);
     } catch (err) {
-      setAnswer("Arrr! The server be down in Davy Jones' locker.");
+      setChatHistory(prev => [...prev, { q: currentQ, a: "Arrr! The server be down in Davy Jones' locker." }]);
     }
     setLoading(false);
   };
 
   return (
-    <div className="App">
-      <header className="App-header">
-        <h1>Pirate AI Assistant</h1>
-        <div className="card">
+    <div className="app-container">
+      {/* LEFT SIDEBAR */}
+      <aside className="sidebar">
+        <h2 className="pirate-font">Ship's Log</h2>
+        <div className="history-list">
+          {chatHistory.map((item, index) => (
+            <div key={index} className="history-pill">
+              ⚓ {item.q.substring(0, 15)}...
+            </div>
+          ))}
+        </div>
+      </aside>
+
+      {/* MAIN CHAT AREA */}
+      <main className="main-stage">
+        <h1 className="pirate-font logo-text">Ahoy-AI</h1>
+        
+        <div className="chat-box" ref={scrollRef}>
+          {chatHistory.length === 0 ? (
+            <div className="empty-state">
+              <p className="pirate-font">Speak up, matey! The Captain is waitin'...</p>
+            </div>
+          ) : (
+            chatHistory.map((item, index) => (
+              <div key={index} className="message-group">
+                <div className="bubble user-bubble">
+                  <strong>You:</strong> {item.q}
+                </div>
+                <div className="bubble pirate-bubble">
+                  <strong>Captain:</strong> {item.a}
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+
+        <div className="input-dock">
           <input 
             type="text" 
-            placeholder="Ask me anything, matey..." 
+            placeholder="Whisper to the deep..." 
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && askPirate()}
           />
-          <button onClick={askPirate} disabled={loading}>
-            {loading ? 'Thinking...' : 'Ask the Pirate!'}
+          <button onClick={askPirate} disabled={loading} className="pirate-font">
+            {loading ? '...' : 'FIRE!'}
           </button>
         </div>
-        {answer && (
-          <div className="response">
-            <h3>The Pirate says:</h3>
-            <p>{answer}</p>
-          </div>
-        )}
-      </header>
+      </main>
     </div>
   );
 }
